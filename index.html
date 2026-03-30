@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>MatheWettbewerb – Raketenrennen</title>
+<style>
+/* ===== RESET & BASE ===== */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --blue: #2563eb;
+  --blue-light: #dbeafe;
+  --blue-dark: #1e40af;
+  --red: #dc2626;
+  --red-light: #fee2e2;
+  --red-dark: #991b1b;
+  --green: #16a34a;
+  --green-light: #dcfce7;
+  --yellow: #eab308;
+  --bg: #0f172a;
+  --card: #1e293b;
+  --text: #f1f5f9;
+  --muted: #94a3b8;
+  --radius: 16px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.4);
+  --transition: 0.5s cubic-bezier(.4,0,.2,1);
+}
+
+html, body {
+  height: 100%;
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow: hidden;
+}
+body { display: flex; flex-direction: column; height: 100vh; height: 100dvh; }
+
+/* ===== SCREENS ===== */
+.screen { display: none; width: 100%; height: 100%; }
+.screen.active { display: flex; }
+
+/* ===== SETUP SCREEN ===== */
+#setup-screen {
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background: linear-gradient(160deg, #0f172a 0%, #1e1b4b 50%, #1e0a0a 100%);
+}
+
+.setup-title {
+  font-size: clamp(1.8rem, 5vw, 3rem);
+  font-weight: 900;
+  text-align: center;
+  margin-bottom: 8px;
+  background: linear-gradient(90deg, #60a5fa, #f87171);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+.setup-subtitle { color: var(--muted); text-align: center; margin-bottom: 24px; font-size: 1rem; }
+
+.setup-card {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: var(--radius);
+  padding: 24px;
+  width: 100%;
+  max-width: 640px;
+  margin-bottom: 16px;
+  backdrop-filter: blur(8px);
+}
+.setup-card h2 {
+  font-size: 1rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .08em;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+
+.toggle-group { display: flex; gap: 8px; flex-wrap: wrap; }
+.toggle-btn {
+  padding: 10px 18px;
+  border-radius: 50px;
+  border: 2px solid rgba(255,255,255,0.15);
+  background: rgba(255,255,255,0.05);
+  color: var(--text);
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .2s;
+  user-select: none;
+}
+.toggle-btn:hover { border-color: var(--blue); }
+.toggle-btn.active { background: var(--blue); color: white; border-color: var(--blue); }
+.toggle-btn.diff-easy.active   { background: var(--green);  border-color: var(--green); }
+.toggle-btn.diff-medium.active { background: var(--yellow); border-color: var(--yellow); color: #1e293b; }
+.toggle-btn.diff-hard.active   { background: var(--red);    border-color: var(--red); }
+
+.setup-input {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  border: 2px solid rgba(255,255,255,0.15);
+  font-size: 1rem;
+  font-weight: 600;
+  background: rgba(255,255,255,0.08);
+  color: var(--text);
+  transition: border-color .2s;
+  outline: none;
+}
+.setup-input:focus { border-color: var(--blue); }
+.team-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.setup-label { font-size: .95rem; font-weight: 600; margin-bottom: 6px; display: block; color: var(--muted); }
+.blue-label { color: #60a5fa !important; }
+.red-label  { color: #f87171 !important; }
+.setup-row-2col { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+.start-btn {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  padding: 20px;
+  border-radius: 50px;
+  border: none;
+  background: linear-gradient(90deg, var(--blue), #7c3aed);
+  color: white;
+  font-size: 1.4rem;
+  font-weight: 900;
+  cursor: pointer;
+  box-shadow: 0 4px 24px rgba(37,99,235,0.5);
+  transition: transform .15s, box-shadow .15s;
+  letter-spacing: .02em;
+  margin-top: 8px;
+}
+.start-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 32px rgba(37,99,235,0.7); }
+.start-btn:active { transform: translateY(0); }
+
+/* ===== GAME SCREEN ===== */
+#game-screen {
+  flex-direction: column;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.game-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 16px;
+  background: rgba(30,41,59,0.95);
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+  flex-shrink: 0;
+  z-index: 10;
+  /* fixed height so it never grows */
+  height: 44px;
+}
+.game-title {
+  font-weight: 900;
+  font-size: 1rem;
+  background: linear-gradient(90deg, #60a5fa, #f87171);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+  white-space: nowrap;
+}
+.timer-display {
+  font-size: 1.4rem;
+  font-weight: 900;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  min-width: 56px;
+  text-align: center;
+}
+.timer-display.urgent { color: #f87171; animation: pulse 1s infinite; }
+.header-btn {
+  padding: 5px 12px;
+  border-radius: 50px;
+  border: 1px solid rgba(255,255,255,0.15);
+  background: transparent;
+  color: var(--muted);
+  font-size: .8rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all .2s;
+  white-space: nowrap;
+}
+.header-btn:hover { border-color: var(--red); color: #f87171; }
+
+/* ===== GAME BODY =====
+   PC:     1fr 260px 1fr
+   Tablet landscape: same (260px middle is fine)
+   Narrow: 1fr 70px 1fr
+*/
+.game-body {
+  display: grid;
+  grid-template-columns: 1fr 260px 1fr;
+  /* fill exactly the remaining height */
+  flex: 1;
+  min-height: 0;       /* critical: allows children to shrink below content size */
+  overflow: hidden;
+}
+
+/* ===== TEAM PANELS ===== */
+.team-panel {
+  display: flex;
+  flex-direction: column;
+  /* padding tighter on small screens via clamp */
+  padding: clamp(6px, 1.2vh, 12px);
+  gap: clamp(4px, 0.8vh, 8px);
+  overflow: hidden;    /* never overflow the panel */
+  min-height: 0;
+}
+.team-panel.blue { background: linear-gradient(180deg, #0f1e3d 0%, #1e3a6e 100%); border-right: 2px solid rgba(37,99,235,0.3); }
+.team-panel.red  { background: linear-gradient(180deg, #2d0a0a 0%, #5c1a1a 100%); border-left:  2px solid rgba(220,38,38,0.3); }
+
+.team-header { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+.team-name { font-size: clamp(.85rem, 2vw, 1.3rem); font-weight: 900; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.blue .team-name { color: #60a5fa; }
+.red  .team-name { color: #f87171; }
+
+.team-score {
+  font-size: clamp(1.1rem, 2.5vh, 2rem);
+  font-weight: 900;
+  padding: 2px 12px;
+  border-radius: 50px;
+  color: white;
+  min-width: 48px;
+  text-align: center;
+  flex-shrink: 0;
+}
+.blue .team-score { background: var(--blue); }
+.red  .team-score { background: var(--red); }
+
+.question-box {
+  background: rgba(255,255,255,0.06);
+  border: 1px solid rgba(255,255,255,0.10);
+  border-radius: var(--radius);
+  padding: clamp(6px, 1.2vh, 12px) 8px;
+  text-align: center;
+  flex-shrink: 0;
+  position: relative;
+  overflow: hidden;
+  transition: background .2s, border-color .2s;
+}
+.question-text {
+  /* key: clamp against vh so it shrinks on short screens */
+  font-size: clamp(1.3rem, 4.5vh, 2.8rem);
+  font-weight: 900;
+  line-height: 1.1;
+}
+.blue .question-text { color: #93c5fd; }
+.red  .question-text { color: #fca5a5; }
+.question-box.correct { background: rgba(22,163,74,0.2);  border-color: rgba(22,163,74,0.5); }
+.question-box.wrong   { background: rgba(220,38,38,0.2); border-color: rgba(220,38,38,0.5); animation: shake .3s; }
+
+.answer-display {
+  background: rgba(255,255,255,0.06);
+  border: 2px solid rgba(255,255,255,0.12);
+  border-radius: 12px;
+  padding: clamp(6px, 1.2vh, 10px);
+  text-align: center;
+  font-size: clamp(1.2rem, 3.5vh, 2.3rem);
+  font-weight: 900;
+  letter-spacing: .08em;
+  min-height: 0;         /* shrinkable */
+  flex-shrink: 0;
+  transition: border-color .2s;
+  color: var(--text);
+  /* guarantee at least one line of text height */
+  line-height: 1.2;
+}
+.blue .answer-display.has-value { border-color: var(--blue); }
+.red  .answer-display.has-value { border-color: var(--red); }
+.answer-display.empty { color: var(--muted); }
+
+/* ===== NUMPAD =====
+   Layout: 1 2 3 / 4 5 6 / 7 8 9 / CLR 0 OK
+   The numpad takes all remaining flex space, buttons divide it equally.
+   min-height:0 on the numpad + aspect-ratio on buttons prevents overflow.
+*/
+.numpad {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  /* 4 rows */
+  grid-template-rows: repeat(4, 1fr);
+  gap: clamp(4px, 0.8vh, 8px);
+  flex: 1;          /* fills remaining panel space */
+  min-height: 0;    /* allow shrink */
+  overflow: hidden;
+}
+
+.numpad-btn {
+  border-radius: 13px;
+  border: none;
+  /* font scales with the button, not with vw/vh directly */
+  font-size: clamp(.9rem, 2.2vh, 1.7rem);
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform .1s, filter .1s;
+  box-shadow: 0 3px 0 rgba(0,0,0,0.4);
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* NO min-height here – let the grid row decide the height */
+  width: 100%;
+  height: 100%;
+  color: white;
+  overflow: hidden;
+}
+.numpad-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 rgba(0,0,0,0.4); }
+
+.numpad-btn.digit  { background: #334155; }
+.numpad-btn.digit:hover { filter: brightness(1.2); }
+.numpad-btn.clr    { background: #7f1d1d; }
+.numpad-btn.clr:hover { filter: brightness(1.2); }
+.blue .numpad-btn.confirm { background: linear-gradient(135deg, var(--blue), #1d4ed8); }
+.red  .numpad-btn.confirm { background: linear-gradient(135deg, var(--red),  #b91c1c); }
+.numpad-btn.confirm { font-size: clamp(.85rem, 1.8vh, 1.3rem); }
+.numpad-btn.confirm:hover { filter: brightness(1.15); }
+
+.feedback-msg {
+  text-align: center;
+  font-size: clamp(.75rem, 1.5vh, .9rem);
+  font-weight: 700;
+  min-height: 0;
+  flex-shrink: 0;
+  line-height: 1.4;
+}
+.feedback-msg.correct { color: #4ade80; }
+.feedback-msg.wrong   { color: #f87171; }
+
+/* ===== ROCKET ARENA ===== */
+.rocket-arena {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  background: radial-gradient(ellipse at 50% 100%, #1e1b4b 0%, #0f172a 60%);
+  border-left:  1px solid rgba(255,255,255,0.07);
+  border-right: 1px solid rgba(255,255,255,0.07);
+  position: relative;
+  overflow: hidden;
+  padding: 6px 4px 4px;
+  gap: 4px;
+  min-height: 0;
+}
+
+/* stars */
+.rocket-arena::before {
+  content: '';
+  position: absolute; inset: 0;
+  background-image:
+    radial-gradient(1px 1px at 15% 12%, rgba(255,255,255,.7) 0%, transparent 100%),
+    radial-gradient(1px 1px at 72% 8%,  rgba(255,255,255,.5) 0%, transparent 100%),
+    radial-gradient(1px 1px at 40% 25%, rgba(255,255,255,.6) 0%, transparent 100%),
+    radial-gradient(1px 1px at 85% 35%, rgba(255,255,255,.4) 0%, transparent 100%),
+    radial-gradient(1px 1px at 25% 55%, rgba(255,255,255,.5) 0%, transparent 100%),
+    radial-gradient(1px 1px at 60% 48%, rgba(255,255,255,.3) 0%, transparent 100%),
+    radial-gradient(1px 1px at 10% 70%, rgba(255,255,255,.6) 0%, transparent 100%),
+    radial-gradient(1px 1px at 90% 65%, rgba(255,255,255,.5) 0%, transparent 100%),
+    radial-gradient(1px 1px at 50% 80%, rgba(255,255,255,.4) 0%, transparent 100%),
+    radial-gradient(1.5px 1.5px at 33% 90%, rgba(255,255,255,.7) 0%, transparent 100%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.arena-score-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+  z-index: 1;
+  position: relative;
+}
+.arena-team-score {
+  font-size: clamp(.9rem, 2vh, 1.4rem);
+  font-weight: 900;
+  padding: 2px 8px;
+  border-radius: 50px;
+  color: white;
+  min-width: 36px;
+  text-align: center;
+}
+.arena-team-score.blue { background: var(--blue); }
+.arena-team-score.red  { background: var(--red); }
+
+.lead-pill {
+  font-size: clamp(.6rem, 1.2vh, .72rem);
+  font-weight: 800;
+  padding: 2px 6px;
+  border-radius: 50px;
+  color: white;
+  text-align: center;
+  z-index: 1;
+  position: relative;
+  flex-shrink: 0;
+}
+.lead-pill.blue-lead { background: var(--blue); }
+.lead-pill.red-lead  { background: var(--red); }
+.lead-pill.tie       { background: var(--muted); }
+
+/* ===== RACE TRACK ===== */
+.race-track {
+  flex: 1;
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+  z-index: 1;
+  position: relative;
+  min-height: 0;
+}
+
+.lane {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  position: relative;
+  border-radius: 10px;
+  overflow: visible;
+  padding: 0 2px;
+  min-height: 0;
+}
+
+.lane-tube {
+  flex: 1;
+  width: 24px;
+  border-radius: 12px;
+  position: relative;
+  overflow: hidden;
+  min-height: 0;
+}
+.lane.blue .lane-tube { background: linear-gradient(180deg, rgba(37,99,235,0.15) 0%, rgba(37,99,235,0.05) 100%); border: 1px solid rgba(37,99,235,0.3); }
+.lane.red  .lane-tube { background: linear-gradient(180deg, rgba(220,38,38,0.15) 0%, rgba(220,38,38,0.05) 100%); border: 1px solid rgba(220,38,38,0.3); }
+
+.lane-fill {
+  position: absolute;
+  bottom: 0; left: 0; right: 0;
+  border-radius: 12px;
+  transition: height var(--transition);
+}
+.lane.blue .lane-fill { background: linear-gradient(0deg, #1d4ed8, #60a5fa); box-shadow: 0 0 12px rgba(37,99,235,0.6); }
+.lane.red  .lane-fill { background: linear-gradient(0deg, #b91c1c, #f87171); box-shadow: 0 0 12px rgba(220,38,38,0.6); }
+
+.goal-line {
+  position: absolute;
+  top: 6%; left: -4px; right: -4px;
+  height: 2px;
+  border-radius: 1px;
+  z-index: 3;
+}
+.lane.blue .goal-line { background: rgba(96,165,250,0.8); }
+.lane.red  .goal-line { background: rgba(248,113,113,0.8); }
+.goal-line::after {
+  content: '🏁';
+  position: absolute;
+  top: -11px; left: 50%;
+  transform: translateX(-50%);
+  font-size: .8rem;
+  line-height: 1;
+}
+
+.rocket-icon {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%) translateY(50%);
+  font-size: clamp(1rem, 2.5vh, 1.6rem);
+  line-height: 1;
+  transition: bottom var(--transition);
+  z-index: 4;
+  filter: drop-shadow(0 0 8px rgba(255,200,0,0.9));
+}
+.rocket-flame {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: .7rem;
+  z-index: 3;
+  opacity: 0;
+  transition: bottom var(--transition), opacity .1s;
+  pointer-events: none;
+}
+.rocket-flame.active { opacity: 1; animation: flicker .2s infinite alternate; }
+
+.launchpad {
+  width: 100%;
+  text-align: center;
+  font-size: clamp(.55rem, 1.2vh, .7rem);
+  font-weight: 700;
+  color: var(--muted);
+  flex-shrink: 0;
+  padding: 1px 0;
+}
+
+.orbit-line {
+  position: absolute;
+  left: 50%; transform: translateX(-50%);
+  width: 1px; top: 0; bottom: 0;
+  background: linear-gradient(180deg, transparent, rgba(255,255,255,0.08) 30%, rgba(255,255,255,0.08) 70%, transparent);
+  z-index: 0;
+}
+
+/* ===== RESULT SCREEN ===== */
+#result-screen {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: radial-gradient(ellipse at 50% 80%, #1e1b4b 0%, #0f172a 60%);
+  overflow-y: auto;
+}
+.result-card {
+  background: rgba(30,41,59,0.95);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: 24px;
+  box-shadow: 0 8px 40px rgba(0,0,0,0.6);
+  padding: 40px 32px;
+  text-align: center;
+  max-width: 520px;
+  width: 100%;
+  backdrop-filter: blur(12px);
+}
+.result-emoji { font-size: 4rem; margin-bottom: 8px; }
+.result-title { font-size: clamp(1.6rem, 4vw, 2.4rem); font-weight: 900; margin-bottom: 8px; }
+.result-title.blue { color: #60a5fa; }
+.result-title.red  { color: #f87171; }
+.result-title.tie  { color: var(--muted); }
+.result-subtitle { color: var(--muted); margin-bottom: 24px; }
+.result-scores { display: flex; justify-content: center; gap: 24px; margin-bottom: 24px; }
+.result-score-box { padding: 16px 28px; border-radius: var(--radius); color: white; font-weight: 900; }
+.result-score-box.blue { background: var(--blue); }
+.result-score-box.red  { background: var(--red); }
+.result-score-box .rsb-name  { font-size: .9rem; opacity: .85; }
+.result-score-box .rsb-score { font-size: 2.5rem; line-height: 1.1; }
+.result-stats {
+  display: grid; grid-template-columns: 1fr 1fr;
+  gap: 8px; margin-bottom: 28px;
+  font-size: .9rem; color: var(--muted); text-align: left;
+}
+.result-stats span { font-weight: 700; color: var(--text); }
+.result-btns { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.result-btn { padding: 14px 28px; border-radius: 50px; border: none; font-size: 1rem; font-weight: 800; cursor: pointer; transition: transform .15s; }
+.result-btn:hover { transform: translateY(-2px); }
+.result-btn.primary   { background: linear-gradient(90deg, var(--blue), #7c3aed); color: white; }
+.result-btn.secondary { background: rgba(255,255,255,0.08); color: var(--text); border: 1px solid rgba(255,255,255,0.15); }
+
+/* ===== ANIMATIONS ===== */
+@keyframes shake   { 0%,100%{transform:translateX(0)} 20%{transform:translateX(-6px)} 60%{transform:translateX(6px)} }
+@keyframes pulse   { 0%,100%{opacity:1} 50%{opacity:.5} }
+@keyframes correctFlash { 0%{transform:scale(1)} 50%{transform:scale(1.05)} 100%{transform:scale(1)} }
+@keyframes confetti-fall { 0%{transform:translateY(-10px) rotate(0deg);opacity:1} 100%{transform:translateY(80px) rotate(360deg);opacity:0} }
+@keyframes flicker { 0%{transform:translateX(-50%) scale(1);opacity:.8} 100%{transform:translateX(-50%) scale(1.15);opacity:1} }
+@keyframes rocket-boost { 0%{filter:drop-shadow(0 0 8px rgba(255,200,0,0.9))} 50%{filter:drop-shadow(0 0 20px rgba(255,200,0,1)) drop-shadow(0 0 30px rgba(255,120,0,0.8))} 100%{filter:drop-shadow(0 0 8px rgba(255,200,0,0.9))} }
+.rocket-boost-anim { animation: rocket-boost .5s ease; }
+.correct-anim { animation: correctFlash .3s ease; }
+
+.confetti-piece {
+  position: fixed; width: 10px; height: 10px; border-radius: 2px;
+  pointer-events: none; z-index: 999;
+  animation: confetti-fall 0.9s ease-out forwards;
+}
+
+/* ===== RESPONSIVE =====
+   IMPORTANT: only touch layout tweaks below.
+   Desktop (>= 1024px) is untouched.
+*/
+
+/* Tablet landscape & smaller desktop: shrink middle column a bit */
+@media (max-width: 900px) {
+  .game-body { grid-template-columns: 1fr 180px 1fr; }
+  .lane-tube { width: 20px; }
+  .rocket-icon { font-size: clamp(.9rem, 2.2vh, 1.3rem); }
+}
+
+/* Tablet portrait & large phone landscape */
+@media (max-width: 700px) {
+  .game-body { grid-template-columns: 1fr 80px 1fr; }
+  .lane-tube { width: 16px; }
+  .rocket-icon { font-size: 1rem; }
+  .arena-team-score { font-size: .85rem; padding: 1px 5px; min-width: 28px; }
+  .team-inputs { grid-template-columns: 1fr; }
+  .setup-row-2col { grid-template-columns: 1fr; }
+}
+
+/* Small phones */
+@media (max-width: 400px) {
+  .game-body { grid-template-columns: 1fr 56px 1fr; }
+  .lane-tube { width: 14px; }
+}
+
+.hidden { display: none !important; }
+</style>
+</head>
+<body>
+
+<!-- ===== SETUP SCREEN ===== -->
+<div id="setup-screen" class="screen active">
+  <h1 class="setup-title">🚀 MatheWettbewerb</h1>
+  <p class="setup-subtitle">Raketenrennen mit Kopfrechnen – zwei Teams, eine Strecke!</p>
+
+  <div class="setup-card">
+    <h2>🧮 Rechenarten</h2>
+    <div class="toggle-group" id="ops-group">
+      <button class="toggle-btn active" data-op="add">➕ Addition</button>
+      <button class="toggle-btn active" data-op="sub">➖ Subtraktion</button>
+      <button class="toggle-btn" data-op="mul">✖️ Multiplikation</button>
+      <button class="toggle-btn" data-op="div">➗ Division</button>
+    </div>
+  </div>
+
+  <div class="setup-card">
+    <h2>⚡ Schwierigkeitsgrad</h2>
+    <div class="toggle-group" id="diff-group">
+      <button class="toggle-btn diff-easy active" data-diff="easy">🟢 Leicht</button>
+      <button class="toggle-btn diff-medium" data-diff="medium">🟡 Mittel</button>
+      <button class="toggle-btn diff-hard" data-diff="hard">🔴 Schwer</button>
+    </div>
+  </div>
+
+  <div class="setup-card">
+    <h2>👥 Teamnamen</h2>
+    <div class="team-inputs">
+      <div>
+        <label class="setup-label blue-label">🔵 Linkes Team</label>
+        <input class="setup-input" id="name-blue" type="text" value="Blaues Team" maxlength="16">
+      </div>
+      <div>
+        <label class="setup-label red-label">🔴 Rechtes Team</label>
+        <input class="setup-input" id="name-red" type="text" value="Rotes Team" maxlength="16">
+      </div>
+    </div>
+  </div>
+
+  <div class="setup-card">
+    <h2>⚙️ Spieleinstellungen</h2>
+    <div class="setup-row-2col">
+      <div>
+        <label class="setup-label">⏱ Zeitlimit (Sekunden)</label>
+        <input class="setup-input" id="time-limit" type="number" value="120" min="30" max="600" step="10">
+      </div>
+      <div>
+        <label class="setup-label">🏆 Siegpunktzahl</label>
+        <input class="setup-input" id="win-score" type="number" value="10" min="3" max="30">
+      </div>
+    </div>
+  </div>
+
+  <button class="start-btn" id="start-btn">🚀 Start!</button>
+</div>
+
+<!-- ===== GAME SCREEN ===== -->
+<div id="game-screen" class="screen">
+  <header class="game-header">
+    <div class="game-title">🚀 MatheWettbewerb</div>
+    <div class="timer-display" id="timer-display">2:00</div>
+    <button class="header-btn" id="quit-btn">✕ Beenden</button>
+  </header>
+
+  <div class="game-body">
+    <!-- BLUE TEAM -->
+    <div class="team-panel blue" id="panel-blue">
+      <div class="team-header">
+        <div class="team-name" id="blue-name">Blaues Team</div>
+        <div class="team-score" id="blue-score">0</div>
+      </div>
+      <div class="question-box" id="blue-qbox">
+        <div class="question-text" id="blue-question">–</div>
+      </div>
+      <div class="answer-display empty" id="blue-answer">_</div>
+      <div class="feedback-msg" id="blue-feedback"></div>
+      <div class="numpad" id="blue-numpad">
+        <button class="numpad-btn digit" data-val="1">1</button>
+        <button class="numpad-btn digit" data-val="2">2</button>
+        <button class="numpad-btn digit" data-val="3">3</button>
+        <button class="numpad-btn digit" data-val="4">4</button>
+        <button class="numpad-btn digit" data-val="5">5</button>
+        <button class="numpad-btn digit" data-val="6">6</button>
+        <button class="numpad-btn digit" data-val="7">7</button>
+        <button class="numpad-btn digit" data-val="8">8</button>
+        <button class="numpad-btn digit" data-val="9">9</button>
+        <button class="numpad-btn clr"   data-action="clr">✕</button>
+        <button class="numpad-btn digit" data-val="0">0</button>
+        <button class="numpad-btn confirm" data-action="confirm">✓</button>
+      </div>
+    </div>
+
+    <!-- ROCKET ARENA -->
+    <div class="rocket-arena" id="rocket-arena">
+      <div class="arena-score-row">
+        <div class="arena-team-score blue" id="arena-blue-score">0</div>
+        <div class="lead-pill tie" id="lead-pill">🤝</div>
+        <div class="arena-team-score red"  id="arena-red-score">0</div>
+      </div>
+
+      <div class="race-track" id="race-track">
+        <div class="orbit-line"></div>
+
+        <div class="lane blue" id="lane-blue">
+          <div class="lane-tube" id="tube-blue">
+            <div class="goal-line"></div>
+            <div class="lane-fill" id="fill-blue" style="height:0%"></div>
+            <div class="rocket-icon" id="rocket-blue" style="bottom:0%">🚀</div>
+            <div class="rocket-flame" id="flame-blue" style="bottom:0%">🔥</div>
+          </div>
+          <div class="launchpad">🔵 Blau</div>
+        </div>
+
+        <div class="lane red" id="lane-red">
+          <div class="lane-tube" id="tube-red">
+            <div class="goal-line"></div>
+            <div class="lane-fill" id="fill-red" style="height:0%"></div>
+            <div class="rocket-icon" id="rocket-red" style="bottom:0%">🚀</div>
+            <div class="rocket-flame" id="flame-red" style="bottom:0%">🔥</div>
+          </div>
+          <div class="launchpad">🔴 Rot</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- RED TEAM -->
+    <div class="team-panel red" id="panel-red">
+      <div class="team-header">
+        <div class="team-name" id="red-name">Rotes Team</div>
+        <div class="team-score" id="red-score">0</div>
+      </div>
+      <div class="question-box" id="red-qbox">
+        <div class="question-text" id="red-question">–</div>
+      </div>
+      <div class="answer-display empty" id="red-answer">_</div>
+      <div class="feedback-msg" id="red-feedback"></div>
+      <div class="numpad" id="red-numpad">
+        <button class="numpad-btn digit" data-val="1">1</button>
+        <button class="numpad-btn digit" data-val="2">2</button>
+        <button class="numpad-btn digit" data-val="3">3</button>
+        <button class="numpad-btn digit" data-val="4">4</button>
+        <button class="numpad-btn digit" data-val="5">5</button>
+        <button class="numpad-btn digit" data-val="6">6</button>
+        <button class="numpad-btn digit" data-val="7">7</button>
+        <button class="numpad-btn digit" data-val="8">8</button>
+        <button class="numpad-btn digit" data-val="9">9</button>
+        <button class="numpad-btn clr"   data-action="clr">✕</button>
+        <button class="numpad-btn digit" data-val="0">0</button>
+        <button class="numpad-btn confirm" data-action="confirm">✓</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ===== RESULT SCREEN ===== -->
+<div id="result-screen" class="screen">
+  <div class="result-card">
+    <div class="result-emoji" id="result-emoji">🏆</div>
+    <div class="result-title" id="result-title">Blaues Team hat gewonnen!</div>
+    <div class="result-subtitle" id="result-subtitle">Herzlichen Glückwunsch!</div>
+    <div class="result-scores">
+      <div class="result-score-box blue">
+        <div class="rsb-name" id="result-blue-name">Blaues Team</div>
+        <div class="rsb-score" id="result-blue-score">0</div>
+      </div>
+      <div class="result-score-box red">
+        <div class="rsb-name" id="result-red-name">Rotes Team</div>
+        <div class="rsb-score" id="result-red-score">0</div>
+      </div>
+    </div>
+    <div class="result-stats">
+      <div>✅ Richtig (blau): <span id="stat-blue-correct">0</span></div>
+      <div>✅ Richtig (rot): <span id="stat-red-correct">0</span></div>
+      <div>❌ Falsch (blau): <span id="stat-blue-wrong">0</span></div>
+      <div>❌ Falsch (rot): <span id="stat-red-wrong">0</span></div>
+    </div>
+    <div class="result-btns">
+      <button class="result-btn primary"   id="play-again-btn">🔁 Nochmal!</button>
+      <button class="result-btn secondary" id="menu-btn">🏠 Hauptmenü</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================
+   QUESTION GENERATOR
+   ===================================================== */
+const QuestionGenerator = {
+  config: { ops: ['add','sub'], difficulty: 'easy' },
+  configure(ops, difficulty) { this.config.ops = ops; this.config.difficulty = difficulty; },
+  rand(min, max) { return Math.floor(Math.random() * (max - min + 1)) + min; },
+  generate() {
+    const op = this.config.ops[Math.floor(Math.random() * this.config.ops.length)];
+    return this['_gen_' + op]();
+  },
+  _gen_add() {
+    const d = this.config.difficulty;
+    let a, b;
+    if (d==='easy')        { a=this.rand(1,10);  b=this.rand(1,10); }
+    else if (d==='medium') { a=this.rand(1,50);  b=this.rand(1,50); }
+    else                   { a=this.rand(10,99); b=this.rand(10,99); }
+    return { text: `${a} + ${b} = ?`, answer: a+b };
+  },
+  _gen_sub() {
+    const d = this.config.difficulty;
+    let a, b;
+    if (d==='easy')        { a=this.rand(2,10);  b=this.rand(1,a); }
+    else if (d==='medium') { a=this.rand(10,50); b=this.rand(1,a); }
+    else                   { a=this.rand(20,99); b=this.rand(1,a); }
+    return { text: `${a} − ${b} = ?`, answer: a-b };
+  },
+  _gen_mul() {
+    const d = this.config.difficulty;
+    let a, b;
+    if (d==='easy')        { a=this.rand(1,5);  b=this.rand(1,5);  }
+    else if (d==='medium') { a=this.rand(2,9);  b=this.rand(2,9);  }
+    else                   { a=this.rand(2,12); b=this.rand(2,12); }
+    return { text: `${a} × ${b} = ?`, answer: a*b };
+  },
+  _gen_div() {
+    const d = this.config.difficulty;
+    let b, res;
+    if (d==='easy')        { b=this.rand(1,5);  res=this.rand(1,5);  }
+    else if (d==='medium') { b=this.rand(2,9);  res=this.rand(2,9);  }
+    else                   { b=this.rand(2,12); res=this.rand(2,12); }
+    return { text: `${b*res} ÷ ${b} = ?`, answer: res };
+  }
+};
+
+/* =====================================================
+   ROCKET ARENA
+   ===================================================== */
+const RocketArena = {
+  winScore: 10,
+  init(winScore) { this.winScore = winScore; this.render(0, 0); },
+  update(blueScore, redScore) { this.render(blueScore, redScore); return this.checkWin(blueScore, redScore); },
+  render(blueScore, redScore) {
+    const ws = this.winScore;
+    const bluePct = Math.min((blueScore / ws) * 94, 94);
+    const redPct  = Math.min((redScore  / ws) * 94, 94);
+    document.getElementById('fill-blue').style.height   = bluePct + '%';
+    document.getElementById('fill-red').style.height    = redPct  + '%';
+    document.getElementById('rocket-blue').style.bottom = bluePct + '%';
+    document.getElementById('rocket-red').style.bottom  = redPct  + '%';
+    document.getElementById('flame-blue').style.bottom  = (bluePct - 6) + '%';
+    document.getElementById('flame-red').style.bottom   = (redPct  - 6) + '%';
+    document.getElementById('arena-blue-score').textContent = blueScore;
+    document.getElementById('arena-red-score').textContent  = redScore;
+    const lead = document.getElementById('lead-pill');
+    const diff = blueScore - redScore;
+    lead.className = 'lead-pill';
+    if      (diff > 0) { lead.classList.add('blue-lead'); lead.textContent = `🔵 +${diff}`; }
+    else if (diff < 0) { lead.classList.add('red-lead');  lead.textContent = `🔴 +${Math.abs(diff)}`; }
+    else               { lead.classList.add('tie');        lead.textContent = '🤝'; }
+  },
+  boostRocket(team) {
+    const r = document.getElementById('rocket-' + team);
+    const f = document.getElementById('flame-'  + team);
+    r.classList.remove('rocket-boost-anim'); void r.offsetWidth; r.classList.add('rocket-boost-anim');
+    f.classList.add('active');
+    setTimeout(() => { f.classList.remove('active'); r.classList.remove('rocket-boost-anim'); }, 600);
+  },
+  checkWin(b, r) {
+    if (b >= this.winScore) return 'blue';
+    if (r >= this.winScore) return 'red';
+    return null;
+  }
+};
+
+/* =====================================================
+   GAME CONTROLLER
+   ===================================================== */
+const GameController = {
+  state: {
+    running:false,
+    blueScore:0, redScore:0,
+    blueCorrect:0, redCorrect:0,
+    blueWrong:0,  redWrong:0,
+    blueAnswer:'', redAnswer:'',
+    blueQuestion:null, redQuestion:null,
+    blueName:'Blaues Team', redName:'Rotes Team',
+    timeLeft:120, winScore:10,
+    timer:null,
+    feedbackTimers:{blue:null,red:null}
+  },
+
+  init(settings) {
+    const s = this.state;
+    Object.assign(s, {
+      running:false,
+      blueScore:0,redScore:0,blueCorrect:0,redCorrect:0,blueWrong:0,redWrong:0,
+      blueAnswer:'',redAnswer:'',
+      blueName:settings.blueName, redName:settings.redName,
+      timeLeft:settings.timeLimit, winScore:settings.winScore
+    });
+    clearInterval(s.timer);
+    QuestionGenerator.configure(settings.ops, settings.difficulty);
+    RocketArena.init(settings.winScore);
+    document.getElementById('blue-name').textContent = s.blueName;
+    document.getElementById('red-name').textContent  = s.redName;
+    document.getElementById('result-blue-name').textContent = s.blueName;
+    document.getElementById('result-red-name').textContent  = s.redName;
+    this._newQuestion('blue'); this._newQuestion('red');
+    this._renderAnswers(); this._renderScores(); this._renderTimer();
+  },
+
+  start() { this.state.running=true; this.state.timer=setInterval(()=>this._tick(),1000); },
+
+  _tick() {
+    this.state.timeLeft--;
+    this._renderTimer();
+    if (this.state.timeLeft<=0) this._endGame('time');
+  },
+
+  _renderTimer() {
+    const t=this.state.timeLeft;
+    const el=document.getElementById('timer-display');
+    el.textContent=`${Math.floor(t/60)}:${String(t%60).padStart(2,'0')}`;
+    el.className='timer-display'+(t<=10?' urgent':'');
+  },
+
+  _newQuestion(team) {
+    this.state[team+'Question']=QuestionGenerator.generate();
+    document.getElementById(team+'-question').textContent=this.state[team+'Question'].text;
+    document.getElementById(team+'-qbox').className='question-box';
+  },
+
+  _renderAnswers() {
+    ['blue','red'].forEach(t=>{
+      const el=document.getElementById(t+'-answer');
+      const val=this.state[t+'Answer'];
+      el.textContent=val||'_';
+      el.className='answer-display'+(val?' has-value':' empty');
+    });
+  },
+
+  _renderScores() {
+    document.getElementById('blue-score').textContent=this.state.blueScore;
+    document.getElementById('red-score').textContent =this.state.redScore;
+  },
+
+  input(team,action) {
+    if (!this.state.running) return;
+    const key=team+'Answer';
+    if      (action==='clr')     this.state[key]='';
+    else if (action==='confirm') { this._submit(team); return; }
+    else { if (this.state[key].length<4) this.state[key]+=action; }
+    this._renderAnswers();
+  },
+
+  _submit(team) {
+    const s=this.state, key=team+'Answer', raw=s[key];
+    if (!raw) return;
+    const userAns=parseInt(raw,10), correct=s[team+'Question'].answer, isOk=userAns===correct;
+    const qbox=document.getElementById(team+'-qbox'), fbEl=document.getElementById(team+'-feedback');
+    clearTimeout(s.feedbackTimers[team]);
+    if (isOk) {
+      s[team+'Score']++; s[team+'Correct']++;
+      qbox.className='question-box correct correct-anim';
+      fbEl.className='feedback-msg correct'; fbEl.textContent='✓ Richtig! 🎉';
+      s[key]=''; this._renderAnswers(); this._renderScores();
+      RocketArena.boostRocket(team);
+      const winner=RocketArena.update(s.blueScore,s.redScore);
+      this._confetti(team);
+      setTimeout(()=>this._newQuestion(team),400);
+      if (winner) { setTimeout(()=>this._endGame(winner),700); return; }
+    } else {
+      s[team+'Wrong']++;
+      qbox.className='question-box wrong';
+      fbEl.className='feedback-msg wrong'; fbEl.textContent='✗ Versuch es erneut!';
+      s[key]=''; this._renderAnswers();
+    }
+    s.feedbackTimers[team]=setTimeout(()=>{
+      fbEl.textContent=''; fbEl.className='feedback-msg';
+      if (!isOk) qbox.className='question-box';
+    },900);
+  },
+
+  _confetti(team) {
+    const panel=document.getElementById('panel-'+team);
+    const rect=panel.getBoundingClientRect();
+    const colors=team==='blue'
+      ?['#2563eb','#93c5fd','#1e40af','#bfdbfe','#e0e7ff']
+      :['#dc2626','#fca5a5','#991b1b','#fee2e2','#ffd6d6'];
+    for (let i=0;i<14;i++) {
+      const el=document.createElement('div');
+      el.className='confetti-piece';
+      el.style.cssText=`left:${rect.left+Math.random()*rect.width}px;top:${rect.top+Math.random()*60}px;background:${colors[Math.floor(Math.random()*colors.length)]};border-radius:${Math.random()>.5?'50%':'3px'};width:${6+Math.random()*8}px;height:${6+Math.random()*8}px;animation-delay:${Math.random()*.3}s;`;
+      document.body.appendChild(el);
+      setTimeout(()=>el.remove(),1200);
+    }
+  },
+
+  _endGame(reason) {
+    const s=this.state;
+    if (!s.running && reason!=='time') return;
+    s.running=false; clearInterval(s.timer);
+    let winner=reason;
+    if (reason==='time') {
+      if      (s.blueScore>s.redScore) winner='blue';
+      else if (s.redScore>s.blueScore) winner='red';
+      else winner='tie';
+    }
+    document.getElementById('result-blue-score').textContent=s.blueScore;
+    document.getElementById('result-red-score').textContent =s.redScore;
+    document.getElementById('stat-blue-correct').textContent=s.blueCorrect;
+    document.getElementById('stat-red-correct').textContent =s.redCorrect;
+    document.getElementById('stat-blue-wrong').textContent  =s.blueWrong;
+    document.getElementById('stat-red-wrong').textContent   =s.redWrong;
+    const titleEl=document.getElementById('result-title');
+    const emojiEl=document.getElementById('result-emoji');
+    const subtitleEl=document.getElementById('result-subtitle');
+    if (winner==='blue') {
+      emojiEl.textContent='🏆'; titleEl.textContent=s.blueName+' hat gewonnen!'; titleEl.className='result-title blue'; subtitleEl.textContent='Super Flug, blaues Team! 🚀';
+    } else if (winner==='red') {
+      emojiEl.textContent='🏆'; titleEl.textContent=s.redName+' hat gewonnen!';  titleEl.className='result-title red';  subtitleEl.textContent='Super Flug, rotes Team! 🚀';
+    } else {
+      emojiEl.textContent='🤝'; titleEl.textContent='Unentschieden!'; titleEl.className='result-title tie'; subtitleEl.textContent='Beide Raketen haben gleichzeitig das Ziel erreicht!';
+    }
+    showScreen('result-screen');
+  }
+};
+
+/* =====================================================
+   UI & EVENT BINDINGS
+   ===================================================== */
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+document.querySelectorAll('#ops-group .toggle-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    const active=document.querySelectorAll('#ops-group .toggle-btn.active');
+    if (btn.classList.contains('active')&&active.length<=1) return;
+    btn.classList.toggle('active');
+  });
+});
+
+document.querySelectorAll('#diff-group .toggle-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('#diff-group .toggle-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+  });
+});
+
+document.getElementById('start-btn').addEventListener('click',()=>{
+  const ops=     [...document.querySelectorAll('#ops-group .toggle-btn.active')].map(b=>b.dataset.op);
+  const diff=    document.querySelector('#diff-group .toggle-btn.active').dataset.diff;
+  const blueName=document.getElementById('name-blue').value.trim()  ||'Blaues Team';
+  const redName= document.getElementById('name-red').value.trim()   ||'Rotes Team';
+  const timeLimit=parseInt(document.getElementById('time-limit').value)||120;
+  const winScore= parseInt(document.getElementById('win-score').value) ||10;
+  GameController.init({ops,difficulty:diff,blueName,redName,timeLimit,winScore});
+  showScreen('game-screen');
+  setTimeout(()=>GameController.start(),100);
+});
+
+function setupNumpad(teamId,panelId) {
+  document.getElementById(panelId).querySelectorAll('.numpad-btn').forEach(btn=>{
+    const fire=()=>{
+      if (btn.dataset.val)    GameController.input(teamId,btn.dataset.val);
+      if (btn.dataset.action) GameController.input(teamId,btn.dataset.action);
+    };
+    btn.addEventListener('click',fire);
+    btn.addEventListener('touchend',e=>{e.preventDefault();fire();});
+  });
+}
+setupNumpad('blue','panel-blue');
+setupNumpad('red', 'panel-red');
+
+document.getElementById('quit-btn').addEventListener('click',()=>{
+  if (confirm('Möchtest du wirklich beenden?')) {
+    clearInterval(GameController.state.timer);
+    GameController.state.running=false;
+    showScreen('setup-screen');
+  }
+});
+
+document.getElementById('play-again-btn').addEventListener('click',()=>{
+  const s=GameController.state;
+  GameController.init({
+    ops:QuestionGenerator.config.ops, difficulty:QuestionGenerator.config.difficulty,
+    blueName:s.blueName, redName:s.redName,
+    timeLimit:s.winScore*12, winScore:s.winScore
+  });
+  showScreen('game-screen');
+  setTimeout(()=>GameController.start(),100);
+});
+document.getElementById('menu-btn').addEventListener('click',()=>{
+  clearInterval(GameController.state.timer);
+  GameController.state.running=false;
+  showScreen('setup-screen');
+});
+</script>
+</body>
+</html>
